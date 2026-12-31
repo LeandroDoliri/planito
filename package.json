@@ -1,0 +1,26 @@
+{
+  "name": "planito",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Editor simple de planos de casas y departamentos, con paredes y muebles a medida real",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^6.0.2",
+    "clipper2-ts": "^3.0.1"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
