@@ -40,7 +40,13 @@ const fileInput = h('input', { type: 'file', accept: '.json,application/json', h
 
 const canvas = s('svg', { class: 'canvas', role: 'application', 'aria-label': 'Plano visto desde arriba' });
 const tapeInput = h('input', { type: 'text', autocomplete: 'off', inputmode: 'decimal', 'aria-label': 'Medida exacta' });
-const tape = h('div', { class: 'tape-input' }, tapeInput);
+const confirmButton = button('✓', () => {
+  app.confirmWall();
+  // Cierra el teclado en pantalla para que se vea dónde seguir.
+  tapeInput.blur();
+}, { class: 'confirm', 'aria-label': 'Confirmar medida' });
+const tape = h('div', { class: 'tape-input' }, tapeInput, confirmButton);
+const finishButton = button('Terminar', () => app.finishChain(), { class: 'finish' });
 const hint = h('p', { class: 'hint', role: 'status' });
 const stage = h(
   'main',
@@ -51,6 +57,7 @@ const stage = h(
   h(
     'div',
     { class: 'zoom' },
+    finishButton,
     button('−', () => app.zoom(1 / 1.25), { 'aria-label': 'Alejar', title: 'Alejar' }),
     button('+', () => app.zoom(1.25), { 'aria-label': 'Acercar', title: 'Acercar' }),
     button('Ver todo', () => app.fit()),
@@ -105,14 +112,20 @@ function hintText(): { text: string; tone: 'info' | 'error' } {
   if (app.tool === 'wall') {
     const pending = app.pendingWall();
     if (pending?.error) return { text: pending.error, tone: 'error' };
+    if (app.touch) {
+      if (pending) return info('Tocá la cinta para escribir la medida exacta y confirmá con ✓.');
+      if (app.chain) return info('Tocá hacia dónde va la pared.');
+      return info('Tocá donde empieza la pared.');
+    }
     if (app.chain) return info('Apuntá con el mouse, escribí la medida y apretá Enter. O hacé clic. Escape para terminar.');
     if (pending?.snap.face) return info('Hacé clic para empezar acá, o escribí la distancia exacta a la esquina y apretá Enter.');
     return info(app.isEmpty ? 'Hacé clic donde quieras empezar la primera pared.' : 'Hacé clic donde empieza la pared. Escape para salir.');
   }
   if (app.tool === 'door' || app.tool === 'window') {
     const error = app.pendingOpening()?.error;
-    return error ? { text: error, tone: 'error' } : info(`Hacé clic sobre la pared donde va la ${app.tool === 'door' ? 'puerta' : 'ventana'}.`);
+    return error ? { text: error, tone: 'error' } : info(`${app.touch ? 'Tocá' : 'Hacé clic sobre'} la pared donde va la ${app.tool === 'door' ? 'puerta' : 'ventana'}.`);
   }
+  if (app.touch) return info('Arrastrá para mover. Arrastrá el fondo para desplazarte.');
   return info('Arrastrá para mover. Arrastrá el fondo para desplazarte y usá la rueda para acercar.');
 }
 
@@ -131,13 +144,15 @@ function renderTape(): void {
   tapeInput.placeholder = formatMeters(live ?? 0);
   tape.classList.toggle('error', pending.error !== null);
   const at = toScreen(app.view, app.cursor!);
-  const x = Math.max(8, Math.min(app.size.width - 128, at.x + 20));
+  const x = Math.max(8, Math.min(app.size.width - tape.offsetWidth - 16, at.x + 20));
   const y = Math.max(8, Math.min(app.size.height - 90, at.y + 20));
   tape.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
 
 function render(): void {
   drawCanvas(canvas, app);
+  stage.classList.toggle('touch', app.touch);
+  finishButton.hidden = !app.touch || !app.chain;
   canvas.dataset.tool = app.isPanning ? 'pan' : app.tool;
   for (const { tool, node } of toolButtons) node.setAttribute('aria-pressed', String(tool === app.tool));
   undoButton.disabled = app.history.past.length === 0 && !app.chain;
@@ -186,7 +201,10 @@ canvas.addEventListener('pointerdown', (event) => {
   event.preventDefault();
   // Si había un campo a medio editar, primero se confirma.
   if (document.activeElement instanceof HTMLElement && aside.contains(document.activeElement)) document.activeElement.blur();
-  if (app.tool === 'wall') tapeInput.focus();
+  app.touch = event.pointerType === 'touch';
+  // Con el dedo no se enfoca sola: abriría el teclado en pantalla en cada toque.
+  if (app.touch) tapeInput.blur();
+  else if (app.tool === 'wall') tapeInput.focus();
   canvas.setPointerCapture(event.pointerId);
   const node = (event.target as Element).closest<SVGElement>('[data-id]');
   const target = node ? ({ type: node.dataset.type, id: node.dataset.id } as Selection) : null;
@@ -199,7 +217,7 @@ canvas.addEventListener('pointercancel', () => {
   app.onChange();
 });
 // Al volver al plano con la herramienta Pared, lo que se escriba tiene que ir a la cinta.
-canvas.addEventListener('pointerenter', () => app.tool === 'wall' && tapeInput.focus({ preventScroll: true }));
+canvas.addEventListener('pointerenter', (event) => event.pointerType !== 'touch' && app.tool === 'wall' && tapeInput.focus({ preventScroll: true }));
 canvas.addEventListener('pointerleave', () => app.pointerLeave());
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 canvas.addEventListener(
@@ -291,5 +309,6 @@ window.addEventListener('storage', (event) => {
   if (parsed.ok) app.syncFromOutside(parsed.plan);
 });
 
+app.touch = matchMedia('(pointer: coarse)').matches;
 if (stored.damaged) app.notify('El plano guardado estaba dañado y no se pudo abrir. Empezás con uno vacío.', 'error');
 render();

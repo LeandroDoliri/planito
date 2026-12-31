@@ -114,6 +114,10 @@ nav { grid-area: tools; padding: 14px 12px; overflow-y: auto; }
 .tape-input.visible { opacity: 1; }
 .tape-input input { width: 100%; padding: 0; border: 0; outline: 0; background: none; font-size: 19px; font-weight: 600; text-align: center; }
 .tape-input input::placeholder { color: var(--ink); opacity: 0.62; }
+.confirm { display: none; }
+.touch .tape-input { width: 172px; display: flex; align-items: center; gap: 6px; padding-top: 11px; }
+.touch .tape-input.visible { pointer-events: auto; }
+.touch .confirm { display: block; flex: none; width: 48px; min-height: 40px; padding: 0; border-color: var(--ink); background: var(--ink); color: #fff; font-size: 20px; }
 .tape-input.error { box-shadow: 0 0 0 3px var(--alert); }
 
 .panel { grid-area: panel; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; }
@@ -183,6 +187,11 @@ nav { grid-area: tools; padding: 14px 12px; overflow-y: auto; }
 .corner { fill: var(--ink); stroke: #fff; pointer-events: none; }
 .target { fill: var(--tape); stroke: var(--ink); stroke-width: 1.5; pointer-events: none; }
 .target.corner, .target.face { fill: #1769e040; stroke: var(--pick); stroke-width: 2.5; }
+
+/* Con menos de 16 px, el iPhone agranda la página al tocar un campo. */
+@media (pointer: coarse) {
+  .field input, .field select { font-size: 16px; }
+}
 
 @media (max-width: 860px) {
   #app { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: 'top' 'tools' 'stage' 'panel'; }
