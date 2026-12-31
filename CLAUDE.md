@@ -9,6 +9,8 @@ Editor de planos en vista superior: Vite + TypeScript + SVG, sin backend.
 - `npm run typecheck`: chequeo de tipos
 - `npm run build`: tipos y build en `dist/`
 
+Deploy: cada push a `main` publica en GitHub Pages (`.github/workflows/deploy.yml`); el build usa la base `/planito/`.
+
 ## Estructura
 
 - `src/model/`: modelo y geometría. Funciones puras, sin DOM, con tests al lado (`*.test.ts`).
