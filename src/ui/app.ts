@@ -50,6 +50,8 @@ export class App {
   message: { text: string; tone: 'info' | 'error' } | null = null;
   saved = true;
   cursor: Point | null = null;
+  /** Se está usando con el dedo: no hay cursor flotando, así que tocar apunta y un botón confirma. */
+  touch = false;
   onChange: () => void = () => {};
 
   private draft: Plan | null = null;
@@ -320,6 +322,7 @@ export class App {
       this.chain = startChain(this.history.present, point, corner);
       this.selection = null;
       this.typed = '';
+      this.waitForAim();
       return this.onChange();
     }
     const step = extendChain(this.history.present, this.chain, point, this.thickness);
@@ -328,12 +331,24 @@ export class App {
     this.typed = '';
     this.forcedDir = null;
     this.chain = step.finished ? null : step.chain;
+    this.waitForAim();
     this.apply(step.plan);
     if (step.finished) {
       // Al cerrar un ambiente se lo selecciona para poder nombrarlo; si no, queda a mano la última pared.
       const room = this.history.present.labels.find((l) => !roomsBefore.has(l.id));
       this.select(room ? { type: 'room', id: room.id } : { type: 'wall', id: step.chain.wallIds.at(-1)! });
     }
+  }
+
+  /** Con el dedo, el punto recién marcado no sirve de dirección: hay que volver a apuntar. */
+  private waitForAim(): void {
+    if (this.touch) this.cursor = null;
+  }
+
+  finishChain(): void {
+    this.endChain();
+    this.waitForAim();
+    this.onChange();
   }
 
   private endChain(): void {
@@ -348,7 +363,11 @@ export class App {
     const at = toPlan(this.view, screen);
     this.cursor = at;
     if (pan) this.startDrag(screen, null);
-    else if (this.tool === 'wall') this.confirmWall();
+    else if (this.tool === 'wall') {
+      const aiming = this.touch && (this.chain !== null || this.pendingWall()?.snap.face !== undefined);
+      if (aiming) this.onChange();
+      else this.confirmWall();
+    }
     else if (this.tool === 'select') this.startDrag(screen, target);
     else {
       const pending = this.pendingOpening();
@@ -431,7 +450,7 @@ export class App {
   }
 
   pointerLeave(): void {
-    if (this.drag || this.chain) return;
+    if (this.drag || this.chain || (this.touch && this.tool === 'wall')) return;
     this.cursor = null;
     this.onChange();
   }
